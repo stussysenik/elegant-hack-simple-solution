@@ -1,0 +1,8 @@
+node_modules/
+bun.lockb
+build/*.wasm
+build/*.wat
+build/*.wasm.map
+build/*.js
+build/*.d.ts
+.DS_Store

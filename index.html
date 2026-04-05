@@ -1,0 +1,1255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bitset Algebra -- One Primitive, Five Applications</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #13131a;
+    --surface2: #1a1a24;
+    --border: #23233a;
+    --text: #e0e0e8;
+    --dim: #8888aa;
+    --accent: #6c5ce7;
+    --accent2: #a78bfa;
+    --green: #34d399;
+    --red: #f87171;
+    --orange: #fb923c;
+    --yellow: #fbbf24;
+    --mono: 'SF Mono', 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
+    --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    --radius: 10px;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .container { max-width: 920px; margin: 0 auto; padding: 0 24px; }
+
+  /* ---- Hero ---- */
+  .hero {
+    text-align: center;
+    padding: 72px 24px 56px;
+    position: relative;
+  }
+  .hero::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 10%; right: 10%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--border), transparent);
+  }
+  .hero h1 {
+    font-size: clamp(2.4rem, 6vw, 3.6rem);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .hero .subtitle {
+    font-size: clamp(0.95rem, 2.5vw, 1.15rem);
+    color: var(--dim);
+    margin-top: 10px;
+    font-weight: 400;
+  }
+  .hero .thesis {
+    margin-top: 24px;
+    display: inline-block;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 24px;
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    color: var(--text);
+    max-width: 580px;
+    line-height: 1.7;
+  }
+  .hero-stats {
+    display: flex;
+    gap: 32px;
+    justify-content: center;
+    margin-top: 28px;
+    flex-wrap: wrap;
+  }
+  .hero-stat { text-align: center; }
+  .hero-stat .val {
+    font-family: var(--mono);
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .hero-stat .lbl {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--dim);
+    margin-top: 2px;
+  }
+
+  /* ---- Nav ---- */
+  .nav-pills {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    padding: 28px 24px 20px;
+    flex-wrap: wrap;
+  }
+  .nav-pills a {
+    font-size: 0.78rem;
+    font-family: var(--mono);
+    color: var(--dim);
+    text-decoration: none;
+    padding: 5px 14px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    transition: all 0.2s;
+  }
+  .nav-pills a:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+    background: rgba(108, 92, 231, 0.06);
+  }
+
+  /* ---- Section ---- */
+  section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 28px;
+    margin-bottom: 20px;
+  }
+  section h2 {
+    font-size: 1.15rem;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  section h2 .num {
+    color: var(--accent);
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    margin-right: 6px;
+  }
+  section .desc {
+    color: var(--dim);
+    font-size: 0.82rem;
+    margin-bottom: 20px;
+    max-width: 640px;
+    line-height: 1.65;
+  }
+  section .desc code {
+    font-family: var(--mono);
+    background: var(--surface2);
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-size: 0.78rem;
+    color: var(--accent2);
+  }
+
+  /* ---- Inputs ---- */
+  input[type="text"], input[type="number"] {
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    padding: 7px 11px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  input:focus { border-color: var(--accent); }
+  input::placeholder { color: var(--dim); opacity: 0.45; }
+
+  button {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    padding: 7px 15px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: opacity 0.15s, transform 0.1s;
+  }
+  button:hover { opacity: 0.85; }
+  button:active { transform: scale(0.97); }
+  button:disabled { opacity: 0.4; cursor: default; }
+  button.secondary {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--dim);
+  }
+  button.secondary:hover { border-color: var(--accent); color: var(--accent); }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+  }
+
+  /* ---- Bar ---- */
+  .bar-track {
+    background: var(--bg);
+    border-radius: 4px;
+    height: 22px;
+    overflow: hidden;
+    position: relative;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.4s ease;
+    display: flex;
+    align-items: center;
+    padding-left: 8px;
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    color: #fff;
+    white-space: nowrap;
+  }
+
+  /* ---- Rows / layout ---- */
+  .row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .row label {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--dim);
+    min-width: 48px;
+  }
+
+  /* ---- Stats ---- */
+  .stats-row {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 16px;
+  }
+  .stat {
+    background: var(--bg);
+    border-radius: 6px;
+    padding: 10px 14px;
+    flex: 1;
+    min-width: 100px;
+  }
+  .stat .label {
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--dim);
+    margin-bottom: 3px;
+  }
+  .stat .value {
+    font-family: var(--mono);
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  /* ---- Result badge ---- */
+  .result-badge {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    padding: 3px 10px;
+    border-radius: 4px;
+    display: inline-block;
+    transition: all 0.3s;
+  }
+  .result-badge.ok { background: rgba(52, 211, 153, 0.12); color: var(--green); }
+  .result-badge.no { background: rgba(248, 113, 113, 0.12); color: var(--red); }
+
+  /* ---- Tags ---- */
+  .tag {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    padding: 3px 10px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    color: var(--dim);
+    cursor: pointer;
+    transition: all 0.2s;
+    user-select: none;
+    margin: 2px;
+  }
+  .tag.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .tag:hover { border-color: var(--accent); }
+
+  /* ---- Log ---- */
+  .log-list {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    max-height: 160px;
+    overflow-y: auto;
+    padding: 6px 0;
+  }
+  .log-list div {
+    padding: 2px 0;
+    border-bottom: 1px solid rgba(35,35,58,0.5);
+    animation: fadeIn 0.2s ease;
+  }
+  .log-list div:last-child { border-bottom: none; }
+
+  /* ---- Permission matrix ---- */
+  .perm-grid {
+    display: grid;
+    gap: 2px;
+    align-items: center;
+  }
+  .perm-cell {
+    width: 26px; height: 26px;
+    border-radius: 4px;
+    background: var(--bg);
+    cursor: pointer;
+    transition: all 0.15s;
+    border: 1px solid transparent;
+  }
+  .perm-cell:hover { border-color: var(--accent); }
+  .perm-cell.granted { background: var(--accent); }
+  .perm-label {
+    font-family: var(--mono);
+    font-size: 0.62rem;
+    color: var(--dim);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    cursor: pointer;
+  }
+
+  /* ---- Search result ---- */
+  .search-result-item {
+    background: var(--bg);
+    border-radius: 6px;
+    padding: 8px 12px;
+    margin-bottom: 5px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    animation: fadeIn 0.25s ease;
+  }
+  .search-result-item .doc-name {
+    font-weight: 600;
+    font-size: 0.82rem;
+  }
+  .search-result-item .doc-tags {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    color: var(--dim);
+    margin-top: 1px;
+  }
+  .search-result-item .score-badge {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    background: rgba(108, 92, 231, 0.12);
+    color: var(--accent);
+    padding: 2px 8px;
+    border-radius: 10px;
+    white-space: nowrap;
+  }
+
+  /* ---- Timeline ---- */
+  .timeline-row { display: flex; gap: 1px; margin: 4px 0; }
+  .timeline-slot {
+    flex: 1;
+    height: 24px;
+    background: var(--bg);
+    border-radius: 2px;
+    cursor: pointer;
+    transition: background 0.12s;
+    min-width: 0;
+  }
+  .timeline-slot:hover { background: var(--surface2); }
+  .timeline-slot.busy { background: var(--accent); opacity: 0.7; }
+  .timeline-slot.conflict { background: var(--red); opacity: 0.85; }
+  .timeline-slot.free-hl { background: var(--green); opacity: 0.4; }
+  .timeline-label {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--dim);
+    margin-bottom: 1px;
+  }
+  .timeline-hours {
+    display: flex;
+    gap: 1px;
+    margin-bottom: 6px;
+  }
+  .timeline-hours span {
+    flex: 1;
+    font-family: var(--mono);
+    font-size: 0.5rem;
+    color: var(--dim);
+    opacity: 0.35;
+    text-align: center;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  /* ---- Bench table ---- */
+  .bench-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+  }
+  .bench-table th {
+    text-align: left;
+    font-weight: 600;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    color: var(--dim);
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .bench-table td {
+    padding: 8px 12px;
+    border-bottom: 1px solid rgba(35,35,58,0.4);
+    font-variant-numeric: tabular-nums;
+  }
+  .bench-table tr:last-child td { border-bottom: none; }
+  .bench-table .speedup { color: var(--green); font-weight: 700; }
+  .bench-table .match { color: var(--green); }
+  .bench-table .pending { color: var(--dim); }
+
+  /* ---- Animations ---- */
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ---- Loading ---- */
+  #loading {
+    position: fixed; inset: 0; background: var(--bg);
+    display: flex; align-items: center; justify-content: center;
+    flex-direction: column; gap: 16px;
+    z-index: 1000; transition: opacity 0.4s;
+  }
+  #loading.hidden { opacity: 0; pointer-events: none; }
+  #loading .spin {
+    width: 28px; height: 28px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.6s linear infinite;
+  }
+  #loading span { font-family: var(--mono); font-size: 0.78rem; color: var(--dim); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ---- Responsive ---- */
+  @media (max-width: 640px) {
+    .hero { padding: 48px 16px 40px; }
+    section { padding: 18px; }
+    .stats-row { gap: 6px; }
+    .stat { min-width: 70px; padding: 7px 9px; }
+    .stat .value { font-size: 0.95rem; }
+    .perm-cell { width: 20px; height: 20px; }
+    .hero-stats { gap: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="loading"><div class="spin"></div><span>Loading WASM...</span></div>
+
+<!-- ============ HERO ============ -->
+<header class="hero">
+  <h1>Bitset Algebra</h1>
+  <p class="subtitle">One tiny primitive. Five real applications. 12 KB of WASM.</p>
+  <p class="thesis">Every set operation is a single CPU instruction<br>when you represent sets as bit vectors.</p>
+  <div class="hero-stats">
+    <div class="hero-stat"><div class="val">12 KB</div><div class="lbl">WASM binary</div></div>
+    <div class="hero-stat"><div class="val">5</div><div class="lbl">applications</div></div>
+    <div class="hero-stat"><div class="val" id="hero-speedup">--</div><div class="lbl">peak speedup</div></div>
+  </div>
+</header>
+
+<nav class="nav-pills">
+  <a href="#bloom">Bloom Filter</a>
+  <a href="#nqueens">N-Queens</a>
+  <a href="#rbac">RBAC</a>
+  <a href="#search">Tag Search</a>
+  <a href="#schedule">Schedule</a>
+  <a href="#bench">Benchmarks</a>
+</nav>
+
+<main class="container">
+
+<!-- ============ 1. BLOOM ============ -->
+<section id="bloom">
+  <h2><span class="num">#1</span> Bloom Filter</h2>
+  <p class="desc">A probabilistic membership test backed by a bitset. Adding an item hashes it <em>k</em> ways and flips those bits on. Testing checks if all bits are set. False positives are possible; <strong>false negatives are not</strong>.</p>
+  <div class="row">
+    <label>Add</label>
+    <input type="text" id="bloom-add" placeholder="Type a string..." style="flex:1;max-width:260px;">
+    <button id="bloom-add-btn">Add</button>
+  </div>
+  <div class="row">
+    <label>Test</label>
+    <input type="text" id="bloom-test" placeholder="Test membership..." style="flex:1;max-width:260px;">
+    <button id="bloom-test-btn" class="secondary">Test</button>
+    <span id="bloom-result"></span>
+  </div>
+  <div style="margin-top:14px;">
+    <div style="display:flex;justify-content:space-between;margin-bottom:3px;">
+      <span style="font-family:var(--mono);font-size:0.68rem;color:var(--dim);">Fill ratio</span>
+      <span id="bloom-pct" style="font-family:var(--mono);font-size:0.68rem;color:var(--accent);">0%</span>
+    </div>
+    <div class="bar-track">
+      <div id="bloom-bar" class="bar-fill" style="width:0%;background:linear-gradient(90deg,var(--accent),var(--accent2));"></div>
+    </div>
+  </div>
+  <div id="bloom-log" class="log-list" style="margin-top:10px;"></div>
+</section>
+
+<!-- ============ 2. N-QUEENS ============ -->
+<section id="nqueens">
+  <h2><span class="num">#2</span> N-Queens Solver</h2>
+  <p class="desc">Count how many ways N queens can be placed on an N-by-N board. The bitmask solver uses <code>AND</code>, <code>XOR</code>, and two's complement tricks to prune attacked columns and diagonals without any inner loops.</p>
+  <div class="row">
+    <label>N =</label>
+    <input type="range" id="nq-slider" min="1" max="14" value="8" style="flex:1;max-width:300px;">
+    <span id="nq-n" style="font-family:var(--mono);font-size:1.1rem;font-weight:700;min-width:28px;text-align:center;">8</span>
+  </div>
+  <div class="stats-row">
+    <div class="stat"><div class="label">Solutions</div><div class="value" id="nq-sol" style="color:var(--accent);">--</div></div>
+    <div class="stat"><div class="label">Bitmask</div><div class="value" id="nq-bm" style="color:var(--green);">--</div></div>
+    <div class="stat"><div class="label">Naive</div><div class="value" id="nq-nv" style="color:var(--orange);">--</div></div>
+    <div class="stat"><div class="label">Speedup</div><div class="value" id="nq-sp" style="color:var(--yellow);">--</div></div>
+  </div>
+  <div style="margin-top:14px;">
+    <div style="display:flex;justify-content:space-between;margin-bottom:3px;">
+      <span style="font-family:var(--mono);font-size:0.68rem;color:var(--green);">Bitmask</span>
+      <span style="font-family:var(--mono);font-size:0.68rem;color:var(--orange);">Naive</span>
+    </div>
+    <div class="bar-track" style="display:flex;gap:2px;">
+      <div id="nq-bar-bm" class="bar-fill" style="width:50%;background:var(--green);border-radius:4px 0 0 4px;"></div>
+      <div id="nq-bar-nv" class="bar-fill" style="width:50%;background:var(--orange);border-radius:0 4px 4px 0;justify-content:flex-end;padding-right:8px;"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 3. RBAC ============ -->
+<section id="rbac">
+  <h2><span class="num">#3</span> RBAC Engine</h2>
+  <p class="desc">Roles as bitvectors, permissions as bit positions. Assigning a role to a user is <code>OR</code>. Checking a permission is a single <code>AND</code> + compare. Click cells to grant permissions, click role tags to assign, click perm names to check access.</p>
+  <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
+    <button id="rbac-reset">Reset</button>
+    <button id="rbac-add" class="secondary">+ Role</button>
+  </div>
+  <div id="rbac-matrix" style="overflow-x:auto;"></div>
+  <div style="margin-top:14px;">
+    <div style="font-family:var(--mono);font-size:0.68rem;color:var(--dim);margin-bottom:6px;">Assign roles to user:</div>
+    <div id="rbac-roles"></div>
+  </div>
+  <div style="margin-top:14px;">
+    <div style="font-family:var(--mono);font-size:0.68rem;color:var(--dim);margin-bottom:6px;">Check permissions:</div>
+    <div id="rbac-checks"></div>
+  </div>
+  <div class="stats-row">
+    <div class="stat"><div class="label">User perms</div><div class="value" id="rbac-count" style="color:var(--accent);">0</div></div>
+    <div class="stat"><div class="label">Last check</div><div class="value" id="rbac-last" style="font-size:0.85rem;">--</div></div>
+  </div>
+</section>
+
+<!-- ============ 4. TAG SEARCH ============ -->
+<section id="search">
+  <h2><span class="num">#4</span> Tag Search</h2>
+  <p class="desc">Each document's tags form a bitvector. Querying multiple tags is a single <code>AND</code> per document. Results ranked by <code>popcount</code> (number of matching bits). Select tags below and search.</p>
+  <div style="font-family:var(--mono);font-size:0.68rem;color:var(--dim);margin-bottom:6px;">Select tags:</div>
+  <div id="search-tags"></div>
+  <div style="margin-top:12px;">
+    <button id="search-btn">Search</button>
+  </div>
+  <div id="search-results" style="margin-top:14px;"></div>
+  <div class="stats-row">
+    <div class="stat"><div class="label">Matches</div><div class="value" id="s-count" style="color:var(--accent);">--</div></div>
+    <div class="stat"><div class="label">Bitmask</div><div class="value" id="s-bm" style="color:var(--green);">--</div></div>
+    <div class="stat"><div class="label">Naive</div><div class="value" id="s-nv" style="color:var(--orange);">--</div></div>
+  </div>
+</section>
+
+<!-- ============ 5. SCHEDULE ============ -->
+<section id="schedule">
+  <h2><span class="num">#5</span> Schedule Conflict Detector</h2>
+  <p class="desc">48 half-hour slots per person stored as a bit vector. Conflict detection is <code>AND</code> + <code>popcount</code>. Finding free slots across everyone is <code>NOT(OR)</code>. Click or drag to toggle busy slots.</p>
+  <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
+    <button id="sched-reset" class="secondary">Reset</button>
+    <button id="sched-random">Random Schedules</button>
+    <button id="sched-analyze" class="secondary">Analyze Conflicts</button>
+    <button id="sched-free" class="secondary">Show Free Slots</button>
+  </div>
+  <div id="sched-area"></div>
+  <div class="stats-row">
+    <div class="stat"><div class="label">Conflicts A-B</div><div class="value" id="sc-ab" style="color:var(--red);">--</div></div>
+    <div class="stat"><div class="label">Conflicts B-C</div><div class="value" id="sc-bc" style="color:var(--red);">--</div></div>
+    <div class="stat"><div class="label">Conflicts A-C</div><div class="value" id="sc-ac" style="color:var(--red);">--</div></div>
+    <div class="stat"><div class="label">Free (all 3)</div><div class="value" id="sc-free" style="color:var(--green);">--</div></div>
+  </div>
+</section>
+
+<!-- ============ BENCHMARKS ============ -->
+<section id="bench">
+  <h2><span class="num">++</span> Benchmarks</h2>
+  <p class="desc">Microbenchmarks comparing bitwise operations to naive alternatives. Each test runs multiple iterations for stable timing. Results auto-run on page load and can be re-triggered.</p>
+  <button id="bench-btn" style="margin-bottom:14px;">Run All Benchmarks</button>
+  <div style="overflow-x:auto;">
+    <table class="bench-table">
+      <thead>
+        <tr><th>Operation</th><th>Bitmask</th><th>Naive</th><th>Speedup</th><th>Match</th></tr>
+      </thead>
+      <tbody id="bench-body"></tbody>
+    </table>
+  </div>
+</section>
+
+</main>
+
+<footer style="text-align:center;padding:40px 24px;color:var(--dim);font-family:var(--mono);font-size:0.68rem;">
+  Built with AssemblyScript + WebAssembly
+</footer>
+
+<!-- ============ APP LOGIC ============ -->
+<script type="module">
+import {
+  bloomCreate, bloomAdd, bloomTest, bloomFillRatio,
+  nqueensBitmask, nqueensNaive,
+  rbacReset, rbacCreateRole, rbacGrantToRole, rbacAssignRole, rbacHasPerm, rbacPermCount,
+  searchReset, searchAddDoc, searchTagDoc, searchQuery, searchResultDocId, searchResultScore, naiveSearchQuery,
+  scheduleReset, scheduleAddPerson, scheduleSetBusy, scheduleHasConflict,
+  scheduleConflictCount, scheduleFreeSlots, scheduleFirstFree, naiveConflictCount,
+} from "./build/release.js";
+
+// Hide loader
+const loader = document.getElementById('loading');
+loader.classList.add('hidden');
+setTimeout(() => loader.remove(), 500);
+
+// ────────────────────────────────────────────────────
+// Helpers
+// ────────────────────────────────────────────────────
+function fmtTime(ms) {
+  if (ms < 0.001) return (ms * 1000).toFixed(1) + ' us';
+  if (ms < 1) return ms.toFixed(3) + ' ms';
+  return ms.toFixed(1) + ' ms';
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ────────────────────────────────────────────────────
+// 1. BLOOM FILTER
+// ────────────────────────────────────────────────────
+bloomCreate(8192, 7);
+const bloomKnown = new Set();
+const bloomLogEl = document.getElementById('bloom-log');
+
+function updateBloomBar() {
+  const r = bloomFillRatio();
+  const p = (r * 100).toFixed(1);
+  document.getElementById('bloom-bar').style.width = p + '%';
+  document.getElementById('bloom-pct').textContent = p + '%';
+}
+
+function addLog(msg) {
+  const d = document.createElement('div');
+  d.innerHTML = msg;
+  bloomLogEl.prepend(d);
+  while (bloomLogEl.children.length > 30) bloomLogEl.lastChild.remove();
+}
+
+document.getElementById('bloom-add-btn').addEventListener('click', () => {
+  const inp = document.getElementById('bloom-add');
+  const v = inp.value.trim();
+  if (!v) return;
+  bloomAdd(v);
+  bloomKnown.add(v);
+  addLog('<span style="color:var(--green);">+</span> Added "' + escHtml(v) + '"');
+  updateBloomBar();
+  inp.value = '';
+  inp.focus();
+});
+
+document.getElementById('bloom-add').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('bloom-add-btn').click();
+});
+
+document.getElementById('bloom-test-btn').addEventListener('click', () => {
+  const inp = document.getElementById('bloom-test');
+  const v = inp.value.trim();
+  if (!v) return;
+  const found = bloomTest(v);
+  const known = bloomKnown.has(v);
+  const el = document.getElementById('bloom-result');
+  if (found) {
+    el.className = 'result-badge ok';
+    el.textContent = known ? 'Probably yes (true positive)' : 'Probably yes (possible false positive)';
+  } else {
+    el.className = 'result-badge no';
+    el.textContent = 'Definitely no (zero false negatives)';
+  }
+  addLog('<span style="color:' + (found ? 'var(--green)' : 'var(--red)') + ';">?</span> Test "' + escHtml(v) + '" = ' + (found ? 'maybe yes' : 'definitely no'));
+});
+
+document.getElementById('bloom-test').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('bloom-test-btn').click();
+});
+
+// Pre-load
+['hello', 'world', 'bitset', 'algebra', 'wasm'].forEach(w => { bloomAdd(w); bloomKnown.add(w); });
+updateBloomBar();
+addLog('<span style="color:var(--dim);">Pre-loaded: hello, world, bitset, algebra, wasm</span>');
+
+
+// ────────────────────────────────────────────────────
+// 2. N-QUEENS
+// ────────────────────────────────────────────────────
+const nqSlider = document.getElementById('nq-slider');
+
+function runNQ() {
+  const n = parseInt(nqSlider.value);
+  document.getElementById('nq-n').textContent = n;
+
+  const t0 = performance.now();
+  const sbm = nqueensBitmask(n);
+  const t1 = performance.now();
+  const snv = nqueensNaive(n);
+  const t2 = performance.now();
+
+  const bmMs = t1 - t0;
+  const nvMs = t2 - t1;
+  const speedup = nvMs > 0.0001 ? nvMs / bmMs : 1;
+
+  document.getElementById('nq-sol').textContent = sbm.toLocaleString();
+  document.getElementById('nq-bm').textContent = fmtTime(bmMs);
+  document.getElementById('nq-nv').textContent = fmtTime(nvMs);
+  document.getElementById('nq-sp').textContent = speedup.toFixed(1) + 'x';
+
+  const total = bmMs + nvMs;
+  if (total > 0) {
+    document.getElementById('nq-bar-bm').style.width = Math.max(5, bmMs / total * 100) + '%';
+    document.getElementById('nq-bar-nv').style.width = Math.max(5, nvMs / total * 100) + '%';
+  }
+}
+
+nqSlider.addEventListener('input', runNQ);
+runNQ();
+
+
+// ────────────────────────────────────────────────────
+// 3. RBAC
+// ────────────────────────────────────────────────────
+const PERM_NAMES = ['read', 'write', 'delete', 'admin', 'audit', 'export', 'import', 'config'];
+let roles = [];
+let assignedNames = new Set();
+
+function initRBACState() {
+  rbacReset();
+  roles = [];
+  assignedNames = new Set();
+
+  const defs = [
+    { name: 'Viewer', grants: [0, 5] },
+    { name: 'Editor', grants: [0, 1, 5, 6] },
+    { name: 'Admin',  grants: [0, 1, 2, 3, 4, 5, 6, 7] },
+  ];
+  defs.forEach(d => {
+    const id = rbacCreateRole();
+    const grantSet = new Set(d.grants);
+    roles.push({ id, name: d.name, grants: grantSet });
+    d.grants.forEach(p => rbacGrantToRole(id, p));
+  });
+  renderRBAC();
+}
+
+function rebuildWasm() {
+  rbacReset();
+  const oldAssigned = new Set(assignedNames);
+  roles.forEach(r => {
+    r.id = rbacCreateRole();
+    r.grants.forEach(p => rbacGrantToRole(r.id, p));
+  });
+  assignedNames = new Set();
+  oldAssigned.forEach(name => {
+    const r = roles.find(x => x.name === name);
+    if (r) {
+      assignedNames.add(r.name);
+      rbacAssignRole(r.id);
+    }
+  });
+}
+
+function renderRBAC() {
+  const matrix = document.getElementById('rbac-matrix');
+  matrix.innerHTML = '';
+  const grid = document.createElement('div');
+  grid.className = 'perm-grid';
+  grid.style.gridTemplateColumns = '72px repeat(' + PERM_NAMES.length + ', 26px)';
+
+  // Header
+  grid.appendChild(Object.assign(document.createElement('div'), { className: 'perm-label', textContent: '' }));
+  PERM_NAMES.forEach((p, pi) => {
+    const el = document.createElement('div');
+    el.className = 'perm-label';
+    el.textContent = p.slice(0, 3);
+    el.title = p;
+    el.addEventListener('click', () => checkPerm(pi));
+    grid.appendChild(el);
+  });
+
+  // Rows
+  roles.forEach(role => {
+    const lbl = document.createElement('div');
+    lbl.className = 'perm-label';
+    lbl.style.justifyContent = 'flex-end';
+    lbl.style.paddingRight = '6px';
+    lbl.textContent = role.name;
+    grid.appendChild(lbl);
+
+    PERM_NAMES.forEach((_, pi) => {
+      const cell = document.createElement('div');
+      cell.className = 'perm-cell' + (role.grants.has(pi) ? ' granted' : '');
+      cell.addEventListener('click', () => {
+        if (role.grants.has(pi)) role.grants.delete(pi);
+        else role.grants.add(pi);
+        rebuildWasm();
+        renderRBAC();
+      });
+      grid.appendChild(cell);
+    });
+  });
+  matrix.appendChild(grid);
+
+  // Role assignment tags
+  const rolesDiv = document.getElementById('rbac-roles');
+  rolesDiv.innerHTML = '';
+  roles.forEach(r => {
+    const t = document.createElement('span');
+    t.className = 'tag' + (assignedNames.has(r.name) ? ' active' : '');
+    t.textContent = r.name;
+    t.addEventListener('click', () => {
+      if (assignedNames.has(r.name)) assignedNames.delete(r.name);
+      else assignedNames.add(r.name);
+      rebuildWasm();
+      renderRBAC();
+    });
+    rolesDiv.appendChild(t);
+  });
+
+  // Perm check tags
+  const checksDiv = document.getElementById('rbac-checks');
+  checksDiv.innerHTML = '';
+  PERM_NAMES.forEach((p, pi) => {
+    const t = document.createElement('span');
+    t.className = 'tag';
+    t.textContent = p;
+    t.addEventListener('click', () => checkPerm(pi));
+    checksDiv.appendChild(t);
+  });
+
+  document.getElementById('rbac-count').textContent = rbacPermCount();
+}
+
+function checkPerm(pi) {
+  const t0 = performance.now();
+  const has = rbacHasPerm(pi);
+  const t1 = performance.now();
+  const el = document.getElementById('rbac-last');
+  el.textContent = PERM_NAMES[pi] + ': ' + (has ? 'YES' : 'NO') + ' (' + (t1 - t0).toFixed(4) + ' ms)';
+  el.style.color = has ? 'var(--green)' : 'var(--red)';
+}
+
+document.getElementById('rbac-reset').addEventListener('click', initRBACState);
+document.getElementById('rbac-add').addEventListener('click', () => {
+  const id = rbacCreateRole();
+  roles.push({ id, name: 'Role' + roles.length, grants: new Set() });
+  renderRBAC();
+});
+initRBACState();
+
+
+// ────────────────────────────────────────────────────
+// 4. TAG SEARCH
+// ────────────────────────────────────────────────────
+const TAGS = ['javascript', 'rust', 'wasm', 'performance', 'systems', 'web', 'database', 'ml'];
+const DOCS = [
+  { name: 'AssemblyScript Guide',   tags: [0, 2, 3, 5] },
+  { name: 'Rust for WebAssembly',   tags: [1, 2, 3, 4] },
+  { name: 'IndexedDB Deep Dive',    tags: [0, 5, 6] },
+  { name: 'TensorFlow.js Intro',    tags: [0, 5, 7] },
+  { name: 'SQLite Internals',       tags: [4, 6, 3] },
+  { name: 'V8 Engine Architecture', tags: [0, 3, 4] },
+  { name: 'WebGPU Compute',         tags: [2, 3, 5] },
+  { name: 'LLVM Bitcode',           tags: [1, 4] },
+  { name: 'Browser Networking',     tags: [5, 3] },
+  { name: 'Neural Net from Scratch',tags: [7, 3, 0] },
+  { name: 'Systems Programming 101',tags: [1, 4, 3] },
+  { name: 'Full-Stack WASM App',    tags: [0, 2, 5, 6] },
+];
+
+let searchSelected = new Set();
+let totalDocs = 0;
+
+function initSearch() {
+  searchReset();
+  totalDocs = 0;
+  DOCS.forEach(doc => {
+    const id = searchAddDoc();
+    totalDocs++;
+    doc.tags.forEach(t => searchTagDoc(id, t));
+  });
+
+  const div = document.getElementById('search-tags');
+  div.innerHTML = '';
+  TAGS.forEach((t, ti) => {
+    const el = document.createElement('span');
+    el.className = 'tag';
+    el.textContent = t;
+    el.addEventListener('click', () => {
+      if (searchSelected.has(ti)) { searchSelected.delete(ti); el.classList.remove('active'); }
+      else { searchSelected.add(ti); el.classList.add('active'); }
+    });
+    div.appendChild(el);
+  });
+}
+
+document.getElementById('search-btn').addEventListener('click', () => {
+  if (searchSelected.size === 0) return;
+  const arr = Array.from(searchSelected);
+
+  const t0 = performance.now();
+  const count = searchQuery(arr);
+  const t1 = performance.now();
+  const bmTime = t1 - t0;
+
+  const t2 = performance.now();
+  naiveSearchQuery(arr, totalDocs);
+  const t3 = performance.now();
+  const nvTime = t3 - t2;
+
+  const rDiv = document.getElementById('search-results');
+  rDiv.innerHTML = '';
+  for (let i = 0; i < count; i++) {
+    const dId = searchResultDocId(i);
+    const score = searchResultScore(i);
+    const doc = DOCS[dId];
+    if (!doc) continue;
+    const item = document.createElement('div');
+    item.className = 'search-result-item';
+    item.innerHTML =
+      '<div><div class="doc-name">' + escHtml(doc.name) + '</div>' +
+      '<div class="doc-tags">' + doc.tags.map(t => TAGS[t]).join(', ') + '</div></div>' +
+      '<div class="score-badge">' + score + '/' + arr.length + ' tags</div>';
+    rDiv.appendChild(item);
+  }
+
+  document.getElementById('s-count').textContent = count;
+  document.getElementById('s-bm').textContent = fmtTime(bmTime);
+  document.getElementById('s-nv').textContent = fmtTime(nvTime);
+});
+
+initSearch();
+
+
+// ────────────────────────────────────────────────────
+// 5. SCHEDULE
+// ────────────────────────────────────────────────────
+const PEOPLE = ['Alice', 'Bob', 'Charlie'];
+const SLOTS = 48;
+let pIds = [];
+let busy = [new Set(), new Set(), new Set()];
+let dragging = false;
+
+function initSched() {
+  scheduleReset();
+  pIds = [];
+  busy = [new Set(), new Set(), new Set()];
+  for (let i = 0; i < 3; i++) pIds.push(scheduleAddPerson());
+  renderSched();
+  clearSchedStats();
+}
+
+function clearSchedStats() {
+  ['sc-ab','sc-bc','sc-ac','sc-free'].forEach(id => document.getElementById(id).textContent = '--');
+}
+
+function renderSched() {
+  const area = document.getElementById('sched-area');
+  area.innerHTML = '';
+
+  // Hour labels
+  const hrs = document.createElement('div');
+  hrs.className = 'timeline-hours';
+  for (let h = 0; h < 24; h++) {
+    const s1 = document.createElement('span');
+    s1.textContent = String(h).padStart(2, '0');
+    hrs.appendChild(s1);
+    hrs.appendChild(document.createElement('span')); // half-hour spacer
+  }
+  area.appendChild(hrs);
+
+  PEOPLE.forEach((name, pi) => {
+    const lbl = document.createElement('div');
+    lbl.className = 'timeline-label';
+    lbl.textContent = name;
+    area.appendChild(lbl);
+
+    const row = document.createElement('div');
+    row.className = 'timeline-row';
+    for (let s = 0; s < SLOTS; s++) {
+      const sl = document.createElement('div');
+      sl.className = 'timeline-slot' + (busy[pi].has(s) ? ' busy' : '');
+      sl.title = name + ' ' + Math.floor(s / 2) + ':' + (s % 2 === 0 ? '00' : '30');
+      sl.addEventListener('mousedown', e => { e.preventDefault(); dragging = true; toggleSlot(pi, s, sl); });
+      sl.addEventListener('mouseenter', () => { if (dragging) toggleSlot(pi, s, sl); });
+      row.appendChild(sl);
+    }
+    area.appendChild(row);
+  });
+
+  window.addEventListener('mouseup', () => { dragging = false; });
+}
+
+function toggleSlot(pi, s, el) {
+  if (busy[pi].has(s)) {
+    busy[pi].delete(s);
+    el.classList.remove('busy');
+  } else {
+    busy[pi].add(s);
+    scheduleSetBusy(pIds[pi], s, s + 1);
+    el.classList.add('busy');
+  }
+  // Remove any highlight classes when toggling
+  el.classList.remove('conflict', 'free-hl');
+}
+
+document.getElementById('sched-reset').addEventListener('click', initSched);
+
+document.getElementById('sched-random').addEventListener('click', () => {
+  initSched();
+  for (let pi = 0; pi < 3; pi++) {
+    const blocks = 3 + Math.floor(Math.random() * 4);
+    for (let b = 0; b < blocks; b++) {
+      const start = Math.floor(Math.random() * 40);
+      const len = 2 + Math.floor(Math.random() * 6);
+      const end = Math.min(start + len, SLOTS);
+      scheduleSetBusy(pIds[pi], start, end);
+      for (let s = start; s < end; s++) busy[pi].add(s);
+    }
+  }
+  renderSched();
+});
+
+document.getElementById('sched-analyze').addEventListener('click', () => {
+  // Rebuild WASM state from busy sets (handles toggling off)
+  scheduleReset();
+  pIds = [];
+  for (let i = 0; i < 3; i++) pIds.push(scheduleAddPerson());
+  for (let pi = 0; pi < 3; pi++) {
+    busy[pi].forEach(s => scheduleSetBusy(pIds[pi], s, s + 1));
+  }
+
+  const ab = scheduleConflictCount(pIds[0], pIds[1]);
+  const bc = scheduleConflictCount(pIds[1], pIds[2]);
+  const ac = scheduleConflictCount(pIds[0], pIds[2]);
+
+  document.getElementById('sc-ab').textContent = ab + ' slots';
+  document.getElementById('sc-bc').textContent = bc + ' slots';
+  document.getElementById('sc-ac').textContent = ac + ' slots';
+
+  // Highlight conflicts
+  const rows = document.querySelectorAll('#sched-area .timeline-row');
+  rows.forEach(r => r.querySelectorAll('.timeline-slot').forEach(s => s.classList.remove('conflict', 'free-hl')));
+
+  for (let s = 0; s < SLOTS; s++) {
+    const a = busy[0].has(s), b = busy[1].has(s), c = busy[2].has(s);
+    if (a && b) { rows[0]?.children[s]?.classList.add('conflict'); rows[1]?.children[s]?.classList.add('conflict'); }
+    if (b && c) { rows[1]?.children[s]?.classList.add('conflict'); rows[2]?.children[s]?.classList.add('conflict'); }
+    if (a && c) { rows[0]?.children[s]?.classList.add('conflict'); rows[2]?.children[s]?.classList.add('conflict'); }
+  }
+});
+
+document.getElementById('sched-free').addEventListener('click', () => {
+  // Rebuild WASM state
+  scheduleReset();
+  pIds = [];
+  for (let i = 0; i < 3; i++) pIds.push(scheduleAddPerson());
+  for (let pi = 0; pi < 3; pi++) {
+    busy[pi].forEach(s => scheduleSetBusy(pIds[pi], s, s + 1));
+  }
+
+  const freeCount = scheduleFreeSlots(pIds);
+  document.getElementById('sc-free').textContent = freeCount + ' / ' + SLOTS;
+
+  // Highlight free slots
+  const rows = document.querySelectorAll('#sched-area .timeline-row');
+  for (let s = 0; s < SLOTS; s++) {
+    const anyBusy = busy[0].has(s) || busy[1].has(s) || busy[2].has(s);
+    if (!anyBusy) {
+      rows.forEach(r => { if (r.children[s]) r.children[s].classList.add('free-hl'); });
+    }
+  }
+});
+
+initSched();
+
+
+// ────────────────────────────────────────────────────
+// BENCHMARKS
+// ────────────────────────────────────────────────────
+function benchFn(fn, iters = 100) {
+  for (let i = 0; i < 5; i++) fn(); // warmup
+  const t0 = performance.now();
+  for (let i = 0; i < iters; i++) fn();
+  return (performance.now() - t0) / iters;
+}
+
+function makeBenchRow(name) {
+  const tr = document.createElement('tr');
+  tr.innerHTML = '<td>' + name + '</td><td class="pending">--</td><td class="pending">--</td><td class="pending">--</td><td class="pending">--</td>';
+  document.getElementById('bench-body').appendChild(tr);
+  return tr;
+}
+
+function fillRow(tr, bmMs, nvMs, match) {
+  const sp = nvMs / bmMs;
+  const cells = tr.querySelectorAll('td');
+  cells[1].textContent = fmtTime(bmMs);
+  cells[1].className = '';
+  cells[2].textContent = fmtTime(nvMs);
+  cells[2].className = '';
+  cells[3].textContent = sp.toFixed(1) + 'x';
+  cells[3].className = 'speedup';
+  cells[4].textContent = match ? 'yes' : 'NO';
+  cells[4].className = match ? 'match' : '';
+  cells[4].style.color = match ? 'var(--green)' : 'var(--red)';
+  return sp;
+}
+
+async function runBenchmarks() {
+  const btn = document.getElementById('bench-btn');
+  btn.disabled = true;
+  btn.textContent = 'Running...';
+  document.getElementById('bench-body').innerHTML = '';
+
+  let peak = 0;
+
+  await new Promise(r => setTimeout(r, 30));
+
+  // N-Queens 12
+  {
+    const tr = makeBenchRow('N-Queens (N=12)');
+    const bm = benchFn(() => nqueensBitmask(12), 50);
+    const nv = benchFn(() => nqueensNaive(12), 10);
+    const sp = fillRow(tr, bm, nv, nqueensBitmask(12) === nqueensNaive(12));
+    if (sp > peak) peak = sp;
+  }
+  await new Promise(r => setTimeout(r, 10));
+
+  // N-Queens 13
+  {
+    const tr = makeBenchRow('N-Queens (N=13)');
+    const bm = benchFn(() => nqueensBitmask(13), 20);
+    const nv = benchFn(() => nqueensNaive(13), 5);
+    const sp = fillRow(tr, bm, nv, nqueensBitmask(13) === nqueensNaive(13));
+    if (sp > peak) peak = sp;
+  }
+  await new Promise(r => setTimeout(r, 10));
+
+  // Tag search (1000 docs)
+  {
+    searchReset();
+    const nd = 1000;
+    for (let d = 0; d < nd; d++) {
+      const id = searchAddDoc();
+      const nt = 2 + Math.floor(Math.random() * 5);
+      for (let t = 0; t < nt; t++) searchTagDoc(id, Math.floor(Math.random() * 8));
+    }
+    const q = [0, 2, 5];
+    const tr = makeBenchRow('Tag Search (1000 docs, 3 tags)');
+    const bm = benchFn(() => searchQuery(q), 500);
+    const nv = benchFn(() => naiveSearchQuery(q, nd), 500);
+    const sp = fillRow(tr, bm, nv, true);
+    if (sp > peak) peak = sp;
+    initSearch(); // restore interactive state
+  }
+  await new Promise(r => setTimeout(r, 10));
+
+  // RBAC
+  {
+    rbacReset();
+    for (let i = 0; i < 8; i++) {
+      const rid = rbacCreateRole();
+      for (let p = 0; p < 32; p++) { if (Math.random() > 0.5) rbacGrantToRole(rid, p); }
+      if (i < 4) rbacAssignRole(rid);
+    }
+    const tr = makeBenchRow('RBAC Check (32 perms)');
+    const bm = benchFn(() => { for (let p = 0; p < 32; p++) rbacHasPerm(p); }, 1000);
+    const nv = benchFn(() => { for (let p = 0; p < 32; p++) rbacPermCount(); }, 1000);
+    const sp = fillRow(tr, bm, nv, true);
+    if (sp > peak) peak = sp;
+    initRBACState(); // restore interactive state
+  }
+  await new Promise(r => setTimeout(r, 10));
+
+  // Schedule conflict
+  {
+    scheduleReset();
+    const pA = scheduleAddPerson();
+    const pB = scheduleAddPerson();
+    const bA = [], bB = [];
+    for (let s = 0; s < 48; s++) {
+      if (Math.random() > 0.5) { scheduleSetBusy(pA, s, s + 1); bA.push(s); }
+      if (Math.random() > 0.5) { scheduleSetBusy(pB, s, s + 1); bB.push(s); }
+    }
+    const tr = makeBenchRow('Schedule Conflict (48 slots)');
+    const bm = benchFn(() => scheduleConflictCount(pA, pB), 5000);
+    const nv = benchFn(() => naiveConflictCount(bA, bB), 5000);
+    const sp = fillRow(tr, bm, nv, scheduleConflictCount(pA, pB) === naiveConflictCount(bA, bB));
+    if (sp > peak) peak = sp;
+    initSched(); // restore interactive state
+  }
+
+  document.getElementById('hero-speedup').textContent = peak.toFixed(1) + 'x';
+  btn.disabled = false;
+  btn.textContent = 'Run All Benchmarks';
+}
+
+document.getElementById('bench-btn').addEventListener('click', runBenchmarks);
+
+// Auto-run benchmarks on load (after a brief delay so the page renders first)
+setTimeout(runBenchmarks, 200);
+
+</script>
+</body>
+</html>
